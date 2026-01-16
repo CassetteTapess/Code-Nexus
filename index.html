@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#050510">
+    <title>CodeNexus OS v2.8</title>
+    <style>
+        /* --- CORE VARIABLES --- */
+        :root {
+            --primary: #00f0ff;
+            --secondary: #ff00aa;
+            --tertiary: #aa00ff;
+            --success: #00ff88;
+            --bg-color: #050510;
+            --panel-bg: rgba(21, 21, 32, 0.98);
+            --text-main: #e0e0ff;
+            --font-mono: 'Consolas', monospace;
+            --taskbar-h: 48px;
+            --window-blur: 10px;
+            --menu-w: 220px;
+        }
+
+        /* THEMES */
+        body.theme-matrix { --primary: #00ff00; --secondary: #008f11; --tertiary: #003b00; --bg-color: #000; --text-main: #00ff00; }
+        body.theme-sunset { --primary: #ff5e00; --secondary: #aa00ff; --tertiary: #ff0055; --bg-color: #1a0510; --text-main: #ffd1dc; }
+        body.perf-saver { --window-blur: 0px; }
+
+        * { margin:0; padding:0; box-sizing:border-box; user-select:none; -webkit-tap-highlight-color:transparent; }
+
+        body {
+            font-family: 'Segoe UI', sans-serif;
+            background-color: var(--bg-color);
+            background-image: url('https://images.unsplash.com/photo-1515462277126-2dd0c162007a?q=80&w=2188&auto=format&fit=crop');
+            background-size: cover;
+            background-position: center;
+            color: var(--text-main);
+            overflow: hidden;
+            width: 100vw; height: 100vh;
+            transition: background 0.3s ease, zoom 0.3s ease;
+        }
+        body::before { content:''; position:absolute; inset:0; background:rgba(5,5,16,0.85); z-index:-1; pointer-events:none; }
+        body.theme-matrix::before { background:rgba(0,0,0,0.9); }
+
+        /* --- DESKTOP --- */
+        #desktop { position:absolute; inset:0 0 var(--taskbar-h) 0; padding:20px; display:flex; flex-direction:column; gap:20px; z-index:1; flex-wrap:wrap; align-content:flex-start; }
+        .icon { width:80px; text-align:center; cursor:pointer; padding:10px; border-radius:5px; transition:0.2s; }
+        .icon:hover { background:rgba(255,255,255,0.1); }
+        .icon:active { transform: scale(0.95); background:rgba(255,255,255,0.2); }
+        .icon-img { font-size:32px; margin-bottom:5px; filter:drop-shadow(0 0 5px var(--primary)); }
+        .icon-txt { font-size:11px; text-shadow:0 1px 2px black; }
+
+        /* --- WINDOWS --- */
+        #window-area { position:absolute; inset:0 0 var(--taskbar-h) 0; pointer-events:none; z-index:10; }
+        .window {
+            position:absolute; background:var(--panel-bg); border:1px solid var(--tertiary);
+            border-radius:6px; box-shadow:0 10px 40px rgba(0,0,0,0.6);
+            display:flex; flex-direction:column; overflow:hidden;
+            pointer-events:auto; min-width:300px; min-height:200px;
+            backdrop-filter:blur(var(--window-blur));
+        }
+        .window.active { border-color:var(--primary); box-shadow:0 0 20px rgba(0,0,0,0.5); z-index:100; }
+        .window.minimized { opacity:0; transform:scale(0.8) translateY(300px); pointer-events:none; }
+        .window.maximized { inset:0 !important; border-radius:0; border:none; }
+
+        .win-header {
+            background:rgba(255,255,255,0.05); height:36px; display:flex; align-items:center;
+            padding:0 10px; border-bottom:1px solid rgba(255,255,255,0.1); cursor:grab;
+        }
+        .win-header:active { cursor:grabbing; }
+        .win-title { font-size:12px; font-weight:bold; color:var(--primary); flex:1; display:flex; gap:8px; align-items:center; }
+        .win-ctrls { display:flex; gap:6px; }
+        .win-btn { width:12px; height:12px; border-radius:50%; border:none; cursor:pointer; }
+        .win-body { flex:1; position:relative; overflow:hidden; display:flex; flex-direction:column; }
+
+        /* --- TASKBAR --- */
+        #taskbar { position:absolute; bottom:0; left:0; right:0; height:var(--taskbar-h); background:rgba(10,10,20,0.95); border-top:1px solid #333; display:flex; align-items:center; padding:0 10px; z-index:1000; transition: height 0.3s; }
+        #start-btn { font-size:20px; color:var(--primary); background:none; border:none; cursor:pointer; padding:0 15px; }
+        #start-btn:hover { text-shadow: 0 0 10px var(--primary); }
+        .task-list { flex:1; display:flex; gap:5px; overflow-x:auto; padding-left:10px; }
+        .task-item { background:rgba(255,255,255,0.05); padding:5px 15px; border-radius:4px; font-size:11px; cursor:pointer; color:#aaa; display:flex; align-items:center; gap:5px; min-width:100px; max-width:150px; }
+        .task-item.active { background:rgba(255,255,255,0.15); color:white; border-bottom:2px solid var(--primary); }
+        .sys-tray { font-family:monospace; font-size:11px; color:var(--primary); display:flex; gap:15px; margin-left:10px; }
+
+        /* --- CASCADING START MENU --- */
+        #start-menu { position:absolute; bottom:var(--taskbar-h); left:10px; width:var(--menu-w); background:var(--panel-bg); border:1px solid var(--tertiary); border-bottom:none; border-radius:6px 6px 0 0; padding:5px 0; display:none; z-index:2000; box-shadow:5px -5px 15px rgba(0,0,0,0.5); }
+        #start-menu.open { display:block; animation:slideUp 0.1s ease-out; }
+        
+        .menu-header { padding:10px 15px; border-bottom:1px solid #444; margin-bottom:5px; font-weight:bold; color:var(--primary); font-size:14px; display:flex; align-items:center; gap:10px; }
+        
+        .menu-item { padding:8px 15px; display:flex; align-items:center; justify-content:space-between; cursor:pointer; font-size:13px; color:#ddd; position:relative; }
+        .menu-item:hover { background:var(--secondary); color:white; }
+        .menu-item-content { display:flex; align-items:center; gap:10px; }
+        .menu-arrow { font-size:10px; opacity:0.7; }
+
+        /* Submenu Logic */
+        .submenu {
+            position:absolute; left:100%; top:-5px; width:200px;
+            background:var(--panel-bg); border:1px solid var(--tertiary); border-radius:0 6px 6px 6px;
+            display:none; padding:5px 0; box-shadow:5px 5px 15px rgba(0,0,0,0.5);
+        }
+        /* Show submenu on hover */
+        .menu-item:hover > .submenu { display:block; }
+
+        @keyframes slideUp { from{transform:translateY(10px);opacity:0;} to{transform:translateY(0);opacity:1;} }
+
+        /* --- APP SPECIFICS --- */
+        /* Reader */
+        .reader-controls { padding:10px; background:rgba(0,0,0,0.3); border-bottom:1px solid #333; display:flex; gap:10px; justify-content:center; }
+        .reader-content { padding:30px; overflow-y:auto; font-family:'Georgia',serif; line-height:1.8; color:#ccc; scroll-behavior: smooth; }
+        .reader-content p, .reader-content h1, .reader-content h2, .reader-content h3 { margin-bottom:15px; padding:5px; border-radius:3px; transition:0.3s; }
+        .reader-content .reading { background:rgba(0, 240, 255, 0.15); color:white; border-left:3px solid var(--primary); }
+        
+        /* Settings */
+        .settings-layout { display:flex; height:100%; }
+        .settings-sidebar { width:120px; background:rgba(0,0,0,0.2); border-right:1px solid #333; padding:10px; display:flex; flex-direction:column; gap:5px; }
+        .settings-nav-item { padding:8px; font-size:12px; cursor:pointer; border-radius:4px; color:#aaa; }
+        .settings-nav-item:hover { background:rgba(255,255,255,0.1); color:white; }
+        .settings-nav-item.active { background:var(--secondary); color:white; }
+        .settings-content { flex:1; padding:20px; overflow-y:auto; }
+        
+        /* Editor */
+        .editor-layout { display:flex; height:100%; }
+        .editor-sidebar { width:180px; background:rgba(0,0,0,0.3); border-right:1px solid #333; display:flex; flex-direction:column; }
+        .file-tree { flex:1; overflow-y:auto; padding:5px; }
+        .tree-item { padding:4px 8px; font-size:12px; cursor:pointer; color:#aaa; display:flex; align-items:center; gap:5px; }
+        .tree-item:hover { color:white; background:rgba(255,255,255,0.05); }
+        .editor-main { flex:1; display:flex; flex-direction:column; background:#1e1e1e; }
+        .code-area { flex:1; border:none; background:#1e1e1e; color:#d4d4d4; padding:10px; font-family:var(--font-mono); font-size:13px; resize:none; outline:none; }
+
+        /* Archive */
+        .archive-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(90px, 1fr)); gap:10px; padding:10px; }
+
+        /* Utils */
+        .template { display:none !important; }
+        .btn { background:#333; color:#fff; border:1px solid #555; padding:4px 10px; border-radius:3px; cursor:pointer; font-size:11px; }
+        .btn:hover { border-color:var(--primary); color:var(--primary); }
+        .row { display:flex; gap:10px; align-items:center; margin-bottom:8px; }
+    </style>
+</head>
+<body>
+
+    <!-- DESKTOP -->
+    <div id="desktop">
+        <div class="icon" onclick="WM.open('archive')"><div class="icon-img">🗃️</div><div class="icon-txt">Nexus Archive</div></div>
+        <div class="icon" onclick="WM.open('editor')"><div class="icon-img">🛠️</div><div class="icon-txt">Code Editor</div></div>
+        <div class="icon" onclick="WM.open('brainstorm')"><div class="icon-img">💡</div><div class="icon-txt">Brainstorm</div></div>
+        <div class="icon" onclick="WM.open('terminal')"><div class="icon-img">💻</div><div class="icon-txt">Terminal</div></div>
+    </div>
+
+    <!-- WINDOW AREA -->
+    <div id="window-area"></div>
+
+    <!-- CASCADING START MENU -->
+    <div id="start-menu">
+        <div class="menu-header">
+            <span>⚡</span> CodeNexus v2.8
+        </div>
+        <!-- Menu items injected by JS -->
+    </div>
+
+    <!-- TASKBAR -->
+    <div id="taskbar">
+        <button id="start-btn" onclick="toggleStart()">⚡</button>
+        <div class="task-list" id="task-list"></div>
+        <div class="sys-tray">
+            <span id="sys-metrics">CPU: 4%</span>
+            <span id="clock">00:00</span>
+        </div>
+    </div>
+
+    <!-- === APP TEMPLATES === -->
+
+    <!-- READER TEMPLATE (AUDIOBOOK ENABLED) -->
+    <div id="tpl-reader" class="template">
+        <div class="win-body" style="background:#111; color:#ccc;">
+            <div class="reader-controls">
+                <button class="btn" onclick="ReaderApp.prev()">⏮</button>
+                <button class="btn" id="btn-play" onclick="ReaderApp.toggleAudio()">▶ Read Aloud</button>
+                <button class="btn" onclick="ReaderApp.next()">⏭</button>
+            </div>
+            <div class="reader-content" id="reader-text"></div>
+        </div>
+    </div>
+
+    <!-- SETTINGS TEMPLATE -->
+    <div id="tpl-settings" class="template">
+        <div class="win-body settings-layout">
+            <div class="settings-sidebar">
+                <div class="settings-nav-item active" onclick="SettingsApp.nav('display', this)">🖥️ Display</div>
+                <div class="settings-nav-item" onclick="SettingsApp.nav('personal', this)">🎨 Personal</div>
+                <div class="settings-nav-item" onclick="SettingsApp.nav('system', this)">💾 System</div>
+            </div>
+            <div class="settings-content" id="settings-pane"></div>
+        </div>
+    </div>
+
+    <!-- EDITOR TEMPLATE -->
+    <div id="tpl-editor" class="template">
+        <div class="win-body editor-layout">
+            <div class="editor-sidebar">
+                <div class="file-tree" id="file-tree"></div>
+            </div>
+            <div class="editor-main">
+                <div style="padding:5px; background:#252526; display:flex; gap:5px;">
+                    <button class="btn" onclick="EditorApp.save()">💾 Save</button>
+                </div>
+                <textarea class="code-area" spellcheck="false"></textarea>
+            </div>
+        </div>
+    </div>
+
+    <!-- ARCHIVE TEMPLATE -->
+    <div id="tpl-archive" class="template">
+        <div class="win-body">
+            <div style="display:flex; height:100%;">
+                <div class="editor-sidebar" style="width:140px;">
+                    <div class="tree-item" onclick="ArchiveApp.filter('all')">📂 All Files</div>
+                    <div class="tree-item" onclick="ArchiveApp.filter('book')">📚 Books</div>
+                    <div class="tree-item" onclick="ArchiveApp.filter('code')">💾 Code</div>
+                </div>
+                <div style="flex:1; padding:10px; overflow-y:auto;" id="archive-grid" class="archive-grid"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TERMINAL TEMPLATE -->
+    <div id="tpl-terminal" class="template">
+        <div class="win-body" style="background:black; color:#ccc; padding:10px; font-family:var(--font-mono);">
+            <div id="term-out">CodeNexus v2.8 Online...</div>
+            <div style="display:flex; margin-top:5px;">
+                <span style="color:var(--primary)">$</span>
+                <input type="text" style="flex:1; background:none; border:none; color:white; outline:none;" onkeydown="TerminalApp.handle(event)">
+            </div>
+        </div>
+    </div>
+
+    <!-- BRAINSTORM TEMPLATE -->
+    <div id="tpl-brainstorm" class="template">
+        <div class="win-body" style="padding:15px;">
+            <h3>Brainstorm Studio</h3>
+            <div class="row" style="margin:10px 0;">
+                <button class="btn" onclick="BrainstormApp.gen('Startup')">🚀 Startup</button>
+                <button class="btn" onclick="BrainstormApp.template('React')">⚛️ React Kit</button>
+            </div>
+            <div id="bs-out" style="background:rgba(0,0,0,0.3); border:1px solid #333; padding:10px; font-family:var(--font-mono); height:200px; overflow-y:auto;"></div>
+        </div>
+    </div>
+
+    <script>
+        /* --- 1. DATA & FS --- */
+        const FS = {
+            files: { 'main.js': 'console.log("Ready");', 'style.css': 'body{background:#000}' },
+            library: [
+                { 
+                    id: 'b1', type: 'book', title: 'The 13th Door', 
+                    content: `<h1>The 13th Door - Chapter 1</h1><p>The moment they passed the rusted gate, the silence deepened. Not the kind of silence that comes from quiet tunnels, but something thicker, like water. As if the air itself was holding its breath.</p><p>Wyatt noticed it first. He always did. Half a dozen steps past the last known section of the Paris catacombs, he turned back and whispered, “Does your mic sound weird?”</p><p>Phillip didn’t answer. He was scanning the tunnel ahead, flashlight low and steady, catching nothing but dripping stone and the occasional glimpse of bone embedded in the wall.</p>`
+                },
+                { 
+                    id: 'b2', type: 'book', title: 'Eidolon Protocol', 
+                    content: `<h1>Eidolon Protocol</h1><h2>Chapter One: Silent Threads</h2><p>Keira is called to review a neural crash report in Subsector Theta. The patient—a silent, shaking man—keeps repeating something under his breath.</p><p>The hallway down to Subsector Theta was colder than it should’ve been. The air circulation in Preservation Six was automated to the molecular level—no drafts, no deviation, not since 3042. But Keira felt it anyway. A drop. A breath against her neck.</p>`
+                },
+                { 
+                    id: 'b3', type: 'book', title: 'The Thirteenth Spark', 
+                    content: `<h1>The Thirteenth Spark</h1><p>The Thirteenth Spark begins as a ritual—one hidden deep beneath the known narrative of The 13th Door.</p><p>As a trio of ghost hunters unwittingly stumble into an ancient, living maze within the Paris catacombs, somewhere else—unseen, simultaneously—a sorcerer named Lucius and a witch named Kira awaken something far older than the catacombs themselves.</p>`
+                }
+            ],
+            init() { 
+                try { 
+                    const s = localStorage.getItem('nexus_fs_2.7'); 
+                    if(s) this.files = JSON.parse(s); 
+                } catch(e) {} 
+            },
+            save() { localStorage.setItem('nexus_fs_2.7', JSON.stringify(this.files)); },
+            get(n) { return this.files[n] || ''; },
+            set(n,v) { this.files[n]=v; this.save(); },
+            list() { return Object.keys(this.files); }
+        };
+
+        /* --- 2. SETTINGS --- */
+        const SettingsEngine = {
+            data: { theme:'default', wallpaper:'', uiScale:1, taskbarSize:48, windowBlur:true },
+            init() {
+                try {
+                    const s = localStorage.getItem('nexus_set_2.7');
+                    if(s) this.data = {...this.data, ...JSON.parse(s)};
+                    this.apply();
+                } catch(e) {}
+            },
+            update(k,v) { this.data[k]=v; localStorage.setItem('nexus_set_2.7', JSON.stringify(this.data)); this.apply(); },
+            apply() {
+                document.body.className = this.data.theme !== 'default' ? 'theme-'+this.data.theme : '';
+                if(!this.data.windowBlur) document.body.classList.add('perf-saver');
+                document.body.style.zoom = this.data.uiScale;
+                document.documentElement.style.setProperty('--taskbar-h', this.data.taskbarSize+'px');
+                if(this.data.wallpaper) document.body.style.backgroundImage = `url(${this.data.wallpaper})`;
+            }
+        };
+
+        /* --- 3. MENU SYSTEM (NEW CASCADE) --- */
+        const StartMenu = {
+            structure: {
+                "Development": [
+                    { name: "Code Editor", icon: "🛠️", action: "editor" },
+                    { name: "Terminal", icon: "💻", action: "terminal" },
+                    { name: "Brainstorm Studio", icon: "💡", action: "brainstorm" }
+                ],
+                "Multimedia": [
+                    { name: "Audio Reader", icon: "📘", action: "reader", args: {title:'Library'} },
+                    { name: "Media Player", icon: "🎵", action: "brainstorm" } // Placeholder
+                ],
+                "Accessories": [
+                    { name: "Nexus Archive", icon: "🗃️", action: "archive" },
+                    { name: "Settings", icon: "⚙️", action: "settings" },
+                    { name: "Calculator", icon: "🧮", action: "brainstorm" } // Placeholder
+                ],
+                "System": [
+                    { name: "Reboot", icon: "🔄", action: "reboot" },
+                    { name: "Factory Reset", icon: "⚠️", action: "reset" }
+                ]
+            },
+            
+            init() {
+                const container = document.getElementById('start-menu');
+                // Keep header, clear rest
+                const header = container.querySelector('.menu-header');
+                container.innerHTML = '';
+                container.appendChild(header);
+
+                for (const [category, items] of Object.entries(this.structure)) {
+                    const itemEl = document.createElement('div');
+                    itemEl.className = 'menu-item';
+                    itemEl.innerHTML = `
+                        <div class="menu-item-content">
+                            <span>📂</span> ${category}
+                        </div>
+                        <span class="menu-arrow">▶</span>
+                    `;
+                    
+                    // Create Submenu
+                    const subMenu = document.createElement('div');
+                    subMenu.className = 'submenu';
+                    
+                    items.forEach(app => {
+                        const appEl = document.createElement('div');
+                        appEl.className = 'menu-item';
+                        appEl.innerHTML = `<div class="menu-item-content"><span>${app.icon}</span> ${app.name}</div>`;
+                        appEl.onclick = (e) => {
+                            e.stopPropagation();
+                            this.handleAction(app.action, app.args);
+                            toggleStart(); // Close menu
+                        };
+                        subMenu.appendChild(appEl);
+                    });
+                    
+                    itemEl.appendChild(subMenu);
+                    container.appendChild(itemEl);
+                }
+            },
+
+            handleAction(action, args) {
+                if (action === 'reboot') location.reload();
+                else if (action === 'reset') { localStorage.clear(); location.reload(); }
+                else if (WM.apps[action]) WM.open(action, args);
+            }
+        };
+
+        /* --- 4. APPS --- */
+        
+        // READER APP with AUDIOBOOK
+        const ReaderApp = {
+            win: null,
+            utterance: null,
+            paragraphs: [],
+            index: 0,
+            isPlaying: false,
+
+            init(win, args) {
+                this.win = win;
+                this.stopAudio(); 
+                const contentDiv = win.querySelector('#reader-text');
+                if (args && args.content) contentDiv.innerHTML = args.content;
+                else contentDiv.innerHTML = "<p>Select a book from the Archive to read.</p>";
+                this.paragraphs = Array.from(contentDiv.querySelectorAll('p, h1, h2, h3'));
+                this.index = 0;
+            },
+
+            toggleAudio() {
+                if (!window.speechSynthesis) return alert("Browser does not support TTS.");
+                const btn = this.win.querySelector('#btn-play');
+                if (this.isPlaying) {
+                    window.speechSynthesis.pause();
+                    this.isPlaying = false;
+                    btn.innerText = "▶ Read Aloud";
+                } else {
+                    if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+                    else this.readNext();
+                    this.isPlaying = true;
+                    btn.innerText = "⏸ Pause";
+                }
+            },
+
+            readNext() {
+                if (this.index >= this.paragraphs.length) { this.stopAudio(); return; }
+                if (this.index > 0) this.paragraphs[this.index - 1].classList.remove('reading');
+                const p = this.paragraphs[this.index];
+                p.classList.add('reading');
+                p.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                this.utterance = new SpeechSynthesisUtterance(p.innerText);
+                this.utterance.onend = () => { this.index++; if(this.isPlaying) this.readNext(); };
+                window.speechSynthesis.speak(this.utterance);
+            },
+
+            stopAudio() {
+                if(window.speechSynthesis) window.speechSynthesis.cancel();
+                if(this.paragraphs) this.paragraphs.forEach(p => p.classList.remove('reading'));
+                this.isPlaying = false;
+                this.index = 0;
+                const btn = this.win ? this.win.querySelector('#btn-play') : null;
+                if(btn) btn.innerText = "▶ Read Aloud";
+            },
+            next() {
+                window.speechSynthesis.cancel();
+                if (this.index > 0) this.paragraphs[this.index - 1].classList.remove('reading');
+                this.index++; if(this.isPlaying) this.readNext();
+            },
+            prev() {
+                window.speechSynthesis.cancel();
+                if (this.index > 0) this.paragraphs[this.index - 1].classList.remove('reading');
+                if (this.index > 0) this.index--;
+                if(this.isPlaying) this.readNext();
+            },
+            close() { this.stopAudio(); }
+        };
+
+        const SettingsApp = {
+            win: null,
+            init(win) { this.win = win; this.render('display'); },
+            nav(p, el) { 
+                this.win.querySelectorAll('.settings-nav-item').forEach(i=>i.classList.remove('active'));
+                el.classList.add('active'); this.render(p); 
+            },
+            render(p) {
+                const pane = this.win.querySelector('#settings-pane');
+                const d = SettingsEngine.data;
+                if(p === 'display') {
+                    pane.innerHTML = `
+                        <div class="setting-group">
+                            <div class="row"><span class="label">Scale:</span> 
+                                <button class="btn" onclick="SettingsEngine.update('uiScale',0.9)">90%</button>
+                                <button class="btn" onclick="SettingsEngine.update('uiScale',1)">100%</button>
+                            </div>
+                            <div class="row"><input type="file" onchange="SettingsApp.wall(this)"></div>
+                        </div>`;
+                } else if(p === 'personal') {
+                    pane.innerHTML = `<button class="btn" onclick="SettingsEngine.update('theme','matrix')">Matrix Theme</button>`;
+                }
+            },
+            wall(i) {
+                const r = new FileReader();
+                r.onload = e => SettingsEngine.update('wallpaper', e.target.result);
+                if(i.files[0]) r.readAsDataURL(i.files[0]);
+            }
+        };
+
+        const ArchiveApp = {
+            init(win) {
+                this.grid = win.querySelector('#archive-grid');
+                this.render(FS.library);
+                FS.list().forEach(f => this.addIcon('📜', f, () => WM.open('editor', {filename:f})));
+            },
+            render(items) {
+                this.grid.innerHTML = '';
+                items.forEach(i => this.addIcon(i.type==='book'?'📘':'📄', i.title, () => WM.open('reader', {title:i.title, content:i.content})));
+            },
+            addIcon(icon, label, action) {
+                const el = document.createElement('div');
+                el.className = 'icon';
+                el.innerHTML = `<div class="icon-img">${icon}</div><div class="icon-txt">${label}</div>`;
+                el.onclick = action;
+                this.grid.appendChild(el);
+            },
+            filter(t) {
+                if(t==='all') { this.render(FS.library); FS.list().forEach(f => this.addIcon('📜', f, () => WM.open('editor', {filename:f}))); }
+                else if(t==='book') this.render(FS.library.filter(i=>i.type==='book'));
+                else if(t==='code') { this.grid.innerHTML=''; FS.list().forEach(f => this.addIcon('📜', f, () => WM.open('editor', {filename:f}))); }
+            }
+        };
+
+        const EditorApp = {
+            win: null,
+            current: 'main.js',
+            init(win, args) {
+                this.win = win;
+                this.renderTree();
+                if(args && args.filename) this.load(args.filename);
+                else this.load('main.js');
+            },
+            renderTree() {
+                const t = this.win.querySelector('#file-tree');
+                t.innerHTML = '';
+                FS.list().forEach(f => {
+                    const el = document.createElement('div');
+                    el.className = 'tree-item';
+                    el.innerText = f;
+                    el.onclick = () => this.load(f);
+                    t.appendChild(el);
+                });
+            },
+            load(f) {
+                this.current = f;
+                this.win.querySelector('textarea').value = FS.get(f);
+            },
+            save() { FS.set(this.current, this.win.querySelector('textarea').value); }
+        };
+
+        const TerminalApp = {
+            init(win) { win.querySelector('input').focus(); },
+            handle(e) {
+                if(e.key === 'Enter') {
+                    const val = e.target.value;
+                    const out = e.target.closest('.win-body').querySelector('#term-out');
+                    out.innerHTML += `<div>$ ${val}</div>`;
+                    if(val==='help') out.innerHTML += `<div>cmds: help, clear, date</div>`;
+                    if(val==='clear') out.innerHTML = '';
+                    e.target.value = '';
+                }
+            }
+        };
+
+        const BrainstormApp = {
+            init(win) {},
+            gen(t) { alert("Generated: " + t); },
+            template(t) { alert("Created " + t + " Template"); }
+        };
+
+        /* --- 5. WINDOW MANAGER --- */
+        const WM = {
+            zIndex: 100,
+            windows: [],
+            apps: {
+                editor: { title:'Editor', icon:'🛠️', w:600, h:450, tpl:'tpl-editor', run: EditorApp },
+                terminal: { title:'Terminal', icon:'💻', w:500, h:300, tpl:'tpl-terminal', run: TerminalApp },
+                archive: { title:'Archive', icon:'🗃️', w:600, h:400, tpl:'tpl-archive', run: ArchiveApp },
+                brainstorm: { title:'Brainstorm', icon:'💡', w:500, h:400, tpl:'tpl-brainstorm', run: BrainstormApp },
+                settings: { title:'Settings', icon:'⚙️', w:400, h:350, tpl:'tpl-settings', run: SettingsApp },
+                reader: { title:'Reader', icon:'📘', w:500, h:600, tpl:'tpl-reader', run: ReaderApp }
+            },
+            open(id, args) {
+                const app = this.apps[id];
+                const wid = 'w-' + Date.now();
+                const win = document.createElement('div');
+                win.className = 'window active';
+                win.id = wid;
+                win.style.width = app.w + 'px';
+                win.style.height = app.h + 'px';
+                win.style.top = (50 + this.windows.length*20) + 'px';
+                win.style.left = (50 + this.windows.length*20) + 'px';
+                win.style.zIndex = ++this.zIndex;
+                
+                win.innerHTML = `
+                    <div class="win-header" onmousedown="WM.focus('${wid}')">
+                        <div class="win-title"><span>${app.icon}</span> ${args?.title || app.title}</div>
+                        <div class="win-ctrls">
+                            <button class="win-btn" style="background:#f33" onclick="WM.close('${wid}')"></button>
+                        </div>
+                    </div>
+                    ${document.getElementById(app.tpl).innerHTML}
+                `;
+                
+                document.getElementById('window-area').appendChild(win);
+                this.drag(win);
+                this.windows.push(wid);
+                this.taskbar(wid, app.title, app.icon);
+                
+                if(app.run && app.run.init) app.run.init(win, args);
+            },
+            close(id) {
+                const win = document.getElementById(id);
+                if(win.querySelector('#reader-text')) ReaderApp.close(); 
+                win.remove();
+                this.windows = this.windows.filter(w => w !== id);
+                document.getElementById('t-'+id).remove();
+            },
+            focus(id) {
+                this.windows.forEach(w => document.getElementById(w).classList.remove('active'));
+                const w = document.getElementById(id);
+                w.classList.add('active');
+                w.style.zIndex = ++this.zIndex;
+            },
+            taskbar(id, t, i) {
+                const el = document.createElement('div');
+                el.className = 'task-item active';
+                el.id = 't-'+id;
+                el.innerHTML = `<span>${i}</span> ${t}`;
+                el.onclick = () => this.focus(id);
+                document.getElementById('task-list').appendChild(el);
+            },
+            drag(el) {
+                const h = el.querySelector('.win-header');
+                let isDown=false, offX, offY;
+                h.addEventListener('mousedown', e => { isDown=true; offX=e.clientX-el.offsetLeft; offY=e.clientY-el.offsetTop; WM.focus(el.id); });
+                document.addEventListener('mousemove', e => { if(isDown) { el.style.left=(e.clientX-offX)+'px'; el.style.top=(e.clientY-offY)+'px'; }});
+                document.addEventListener('mouseup', () => isDown=false);
+            }
+        };
+
+        // Attach Globals
+        window.WM = WM;
+        window.ReaderApp = ReaderApp;
+        window.SettingsApp = SettingsApp;
+        window.SettingsEngine = SettingsEngine;
+        window.ArchiveApp = ArchiveApp;
+        window.EditorApp = EditorApp;
+        window.BrainstormApp = BrainstormApp;
+        window.TerminalApp = TerminalApp;
+
+        // Boot
+        FS.init();
+        SettingsEngine.init();
+        StartMenu.init(); // Initialize the new cascade menu
+        function toggleStart() { document.getElementById('start-menu').classList.toggle('open'); }
+        setInterval(() => document.getElementById('clock').innerText = new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}), 1000);
+        
+        if(window.speechSynthesis) window.speechSynthesis.getVoices();
+
+    </script>
+</body>
+</html>
+
+
